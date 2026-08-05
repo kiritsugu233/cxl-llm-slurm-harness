@@ -1,0 +1,6 @@
+# Keep project work local and require a user decision before network/SSH access.
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false

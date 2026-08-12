@@ -1,204 +1,174 @@
-# cxl-llm-slurm-harness
+# Slurm Harness Generator
 
-这是一个面向 Slurm 科研集群的、本地运行且默认拒绝危险操作（fail-closed）的实验控制器。它的目标是让代码修改和 AI 编程代理始终留在本地工作站，只通过受限 SSH 将已经审核并提交的代码同步到集群，然后在用户预先创建的 Slurm allocation 中执行固定动作，最后把日志和实验结果带回本地分析。
+这是一个 Harness Engineering 工作环境生成器。你提供一个简要的项目介绍和少量测试命令，它会在目标项目中生成一套适合本地 Coding Agent 使用的工程契约；唯一的远端部分是通过 SSH 把已经提交的代码放到用户已有的 Slurm allocation 中测试，再把日志与结果带回本地分析。
+
+它不是固定服务于 CXL、LLM 或某一个集群的执行脚本，而是为不同项目生成各自的 Harness 工作区。
 
 > [!WARNING]
-> 本项目是实验性的安全包装层，不是远端安全沙箱。启用真实集群访问前，必须先确认站点是否允许集群外的自动化工具发起 SSH 命令，以及哪些操作可以在登录节点和计算节点执行。集群策略始终优先于本项目的默认规则。
+> Agent 始终运行在本地。生成的 adapter 不是远端安全沙箱，也不替代集群策略。启用真实集群访问前，必须确认站点允许集群外自动化工具发起受限 SSH 命令。
 
-![cxl-llm-slurm-harness 工作流](docs/workflow.svg)
+![Slurm Harness Generator 工作流](docs/workflow.svg)
 
-## 它解决什么问题
+## 输入与输出
 
-常见的远程开发方式会把 Agent、IDE server 或长期运行的服务直接放到集群上，这可能违反集群规定，也会扩大凭据和远程命令的暴露范围。本项目采用不同的控制边界：
+最小输入包括：
 
-- Agent 只在本地读取和修改代码；
-- 本地先运行测试、审查 diff、commit 并 push 到 GitHub；
-- SSH 端点、用户、分区、节点、CPU 数量和仓库路径全部写死在本地配置中；
-- 登录节点只执行短时身份检查、Slurm 元数据查询和 Git fast-forward；
-- 计算任务只能通过 `srun --jobid=<已有作业>` 进入指定 allocation；
-- 只能运行源码中定义的固定 action，不接受任意远端 shell 参数；
-- stdout/stderr 实时写入本地审计日志，额外文件按白名单逐个取回。
+- 项目目录；
+- 项目名称；
+- 一段项目简介；
+- 本地测试命令（可对部分常见 Python、Node、Rust、Make 项目自动探测）；
+- 需要在 Slurm 中运行的测试 action。
 
-Harness 不会创建、续期或取消 allocation，也不实现 `salloc`、`sbatch`、`scancel`、自动重投或直接 SSH 到计算节点。
+生成结果直接进入项目仓库：
 
-## 工作流
+```text
+your-project/
+├── AGENTS.md                         # Agent 首要入口
+└── .harness/
+    ├── PROJECT.md                    # 项目目标与边界
+    ├── WORKFLOW.md                   # 本地开发 → Slurm 测试 → 本地分析
+    ├── SLURM.md                      # 集群接入和命令说明
+    ├── ACCEPTANCE.md                 # 完成标准与证据要求
+    ├── SECURITY.md                   # 凭据、SSH 和集群策略边界
+    ├── project.json                  # 测试 action 的机器可读契约
+    ├── cluster.example.json          # 无真实信息的站点配置示例
+    ├── generated-manifest.json       # 生成文件哈希，检测意外手工修改
+    ├── .gitignore                    # 忽略本地集群配置和运行产物
+    └── bin/
+        └── slurm_harness.py          # 在本地运行的项目专用 adapter
+```
 
-一次完整执行按以下顺序进行：
+Codex 会在工作前读取项目中的 `AGENTS.md`，所以生成器用它作为短入口，并把较长的项目、Slurm 和验收契约拆到 `.harness/`。[OpenAI 官方 AGENTS.md 文档](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
 
-1. 在本地用可审查的 patch 修改代码并运行测试。
-2. 本地 commit，并从本地工作站 push 到 GitHub。
-3. Harness 通过受限 SSH 连接登录节点。
-4. 远端仓库必须是干净工作树，并使用 `git fetch` 与 `git merge --ff-only` 同步。
-5. Harness 核验作业所有者、状态、分区、节点、CPU 数量和剩余时间。
-6. 通过 `srun --jobid` 在精确匹配的 allocation 内运行一个固定 action。
-7. 输出实时保存到本地 `artifacts/cluster-harness/`。
-8. 如需额外结果，使用 `collect` 取回单个白名单文件并记录 SHA-256。
-
-## 安全边界
-
-- `planning` 和 `readonly-probe` 模式会在执行项目代码或计算任务之前拒绝操作。
-- SSH 必须使用非交互认证和正常的 host key 校验。
-- Agent forwarding、X11、本地 SSH command、连接复用和所有端口转发均被禁用。
-- 配置解析器拒绝未列入白名单的 SSH option。
-- 每次计算 action 都会重新验证 allocation，不复用旧的验证结论。
-- 项目 action 开始前，本地与远端仓库必须干净、分支一致且 commit SHA 完全相同。
-- 不使用 force push、rebase、`git reset --hard`、`git clean` 或远端 GitHub push。
-- 结果收集限制仓库、相对路径、后缀、符号链接、解析后位置和单文件大小（最大 2 GiB）。
-- 所有远端操作都有超时；匹配为空、匹配不唯一或身份不一致时立即停止。
-
-固定 action 当前使用 `cxl` 和 `ocean` 两个仓库键，对应最初的 CXL-aware LLM 实验。修改 `src/cluster_harness.py` 中的 action 定义前，应重新评估命令的策略合规性与资源影响。
-
-## 环境要求
-
-基本功能需要：
-
-- Python 3.9 或更高版本；
-- OpenSSH 客户端与 `scp`；
-- Git；
-- 可以通过登录节点访问的 Slurm 集群；
-- 集群批准的非交互 SSH 认证方式；
-- 配置中声明的本地与远端 Git 仓库。
-
-不依赖真实 Slurm 的 SSH 集成测试还需要本机可执行 `sshd`、`ssh-keygen` 和 `ssh-keyscan`。
-
-## 快速开始
-
-复制公开示例，生成不会被 Git 跟踪的站点配置：
+## 快速生成一个工作环境
 
 ```bash
-cp configs/cluster.example.json configs/cluster.local.json
-chmod 600 configs/cluster.local.json
+python3 scripts/harnessgen.py init \
+  --project-root /path/to/your-project \
+  --name "Tensor Replay" \
+  --brief "读取 GPU tensor transfer trace，重放远端内存延迟并预测端到端性能。" \
+  --local-test "python3 -m unittest discover -s tests -v" \
+  --slurm-action "cpu-test=python3 -m unittest discover -s tests -v" \
+  --slurm-action "replay-smoke=python3 scripts/replay.py configs/smoke.json" \
+  --artifact-prefix results \
+  --artifact-prefix runs
 ```
 
-`configs/*.local.json` 已写入 `.gitignore`。不要提交真实用户名、主机名、home 路径、私有仓库 URL、密钥或 token。
+命令不是以一段 shell 文本写入 runtime；生成器会用 `shlex` 解析成 argv 数组，并把 action name、argv 和超时固化到 `.harness/project.json`。运行时 CLI 只能选择已生成 action 的名字，不能接收任意远端命令。
 
-默认保持规划模式：
+如果项目能被安全识别，可以省略测试命令。例如带 `tests/` 的 Python 项目会生成 `python3 -m unittest discover -s tests -v`；无法识别时生成器会停止并要求显式输入。
 
-```json
-"activation": {
-  "mode": "planning"
-}
+## 如何使用生成后的项目
+
+### 1. Agent 在本地工作
+
+从目标项目根目录启动 Agent。它会读取 `AGENTS.md` 和 `.harness/` 契约，在本地完成：
+
+- 理解项目和任务；
+- 编辑与格式化源码；
+- 运行本地测试；
+- 审查 diff；
+- commit 并从本地 push。
+
+Agent、Codex、IDE server、模型和持久服务都不放到集群上。
+
+### 2. 填写本地集群配置
+
+```bash
+cp .harness/cluster.example.json .harness/cluster.local.json
+chmod 600 .harness/cluster.local.json
 ```
 
-先运行本地测试并查看固定 action：
+填写固定 SSH target、Slurm user/partition/node、远端 clone 路径和无凭据 Git fetch URL。`cluster.local.json` 被忽略，不能提交真实账号、主机名、私有路径、密钥或 token。
+
+### 3. 用户提供已有 allocation
+
+Harness 不执行 `salloc`、`sbatch`、`scancel`、自动重投或续期。用户手动取得 allocation，把 job ID 提供给本地 Agent。
+
+### 4. 本地 adapter 验证并运行测试
+
+```bash
+python3 .harness/bin/slurm_harness.py check-ssh
+python3 .harness/bin/slurm_harness.py status --job-id JOB_ID
+python3 .harness/bin/slurm_harness.py sync
+python3 .harness/bin/slurm_harness.py run cpu-test --job-id JOB_ID
+```
+
+adapter 会验证：
+
+- SSH username；
+- job owner、RUNNING 状态、partition、node 和 CPU 数；
+- allocation 剩余时间；
+- 本地和远端 clean tree、branch、commit SHA；
+- action 是否来自生成契约。
+
+远端仓库只允许 `git fetch` 和 `git merge --ff-only`。测试通过 `srun --jobid` 进入精确匹配的 allocation，stdout/stderr 同时写入本地 `.harness/artifacts/`。
+
+### 5. 取回额外结果
+
+```bash
+python3 .harness/bin/slurm_harness.py collect \
+  --path results/CASE/metrics.json
+```
+
+路径必须位于生成时声明的 artifact prefix 下，后缀也必须在白名单中。adapter 拒绝目录递归、符号链接、路径穿越、超限文件和覆盖已有本地文件，并记录 SHA-256。
+
+## 为什么仍然需要测试命令，而不只给项目简介
+
+项目简介可以生成语义上下文和工作流文档，但不能安全、可靠地推断任意项目的构建命令、数据路径、GPU 数量和验收标准。让自然语言直接变成可执行 shell 会扩大命令注入和误用风险。因此本工具的原则是：
+
+- 简介负责生成 Agent 上下文；
+- 显式 argv 负责可执行测试；
+- 站点配置负责资源与身份；
+- 用户 job ID 负责授权一次具体计算；
+- 日志和哈希负责验收证据。
+
+后续可以增加交互式问答或基于仓库静态分析的建议，但建议必须先展示给用户，并作为明确 action 固化后才能运行。
+
+## 更新已生成工作区
+
+重新执行相同 `init` 命令并加 `--update`。生成器会利用 `generated-manifest.json` 验证旧文件；如果用户手工修改过 `.harness/` 中的生成文件或 `AGENTS.md` 的受管区块，它会拒绝覆盖。已有 `AGENTS.md` 中位于受管区块之外的项目规则会被完整保留。只有明确决定丢弃受管内容中的手工修改时才使用 `--force`。
+
+```bash
+python3 scripts/harnessgen.py init ... --update
+```
+
+生成出的 runtime 同样会核验 `project.json` 和自身文件哈希，用于发现不经生成器的意外修改。该 manifest 没有数字签名，不应被当作抵御恶意仓库提交的安全边界；代码审查与 commit provenance 仍然必不可少。
+
+## 无 Slurm 账号时的端到端测试
+
+仓库提供 opt-in 回环测试：生成一个全新临时项目，启动仅监听 `127.0.0.1` 的一次性 OpenSSH `sshd`，注入模拟 `scontrol`、`squeue` 和 `srun`，然后使用生成出来的 `.harness/bin/slurm_harness.py` 跑固定 action。
+
+```bash
+SLURM_HARNESS_RUN_SSH_INTEGRATION=1 \
+  python3 -m unittest discover -s tests \
+  -p 'test_generated_workspace_integration.py' -v
+```
+
+它真实覆盖：生成工作区、临时 ED25519 密钥、严格 host key、SSH 身份检查、模拟 allocation 校验、revision gate、固定 action、`srun` 分发、日志回传和清理。
+
+它不能证明真实调度器、站点网络、远端 Git hosting、容器/modules、GPU/NUMA 或性能结果。获得 Slurm 账号和管理员许可后仍需真实验收。
+
+## 生成器自身测试
 
 ```bash
 python3 -m unittest discover -s tests -v
-python3 scripts/cluster_harness.py list-actions
+python3 -m py_compile \
+  src/harness_generator.py \
+  src/project_runtime.py \
+  scripts/harnessgen.py
 ```
 
-## 没有 Slurm 账号时如何测试 SSH 链路
+## 安全原则
 
-可以使用仓库内的回环 SSH 集成测试，不需要集群账号、Docker 或公网服务器：
+- Agent 永远在本地。
+- 没有任意远端命令 CLI。
+- 只运行生成时固化的 action。
+- 用户创建并明确提供 allocation。
+- 所有 SSH forwarding 都关闭，并强制严格 host key。
+- 登录节点只做短时身份、Slurm 状态和 Git fast-forward。
+- 编译与测试只通过 `srun` 进入已验证 allocation。
+- 远端失败后停止，不用 raw SSH 绕过。
+- 集群规则含糊时保持 `planning` 并询问管理员。
 
-```bash
-CXL_HARNESS_RUN_SSH_INTEGRATION=1 \
-  python3 -m unittest discover -s tests \
-  -p 'test_ssh_loopback_integration.py' -v
-```
-
-该测试只在 `127.0.0.1` 上临时启动一个 OpenSSH `sshd`，并在临时目录中生成一次性 ED25519 host/client keys。测试结束后服务和临时文件都会被清理。它会真实验证：
-
-- `BatchMode=yes` 下的公钥认证；
-- `StrictHostKeyChecking=yes` 与隔离的 `known_hosts`；
-- Harness 的 SSH option 白名单与转发禁用设置；
-- `check-ssh` 的远端 hostname/username 核验；
-- 通过真实 SSH 调用模拟的只读 `scontrol show node -o`；
-- `discover-x86` 对 x86 节点输出的解析和选择；
-- 本地 JSON 审计记录的生成。
-
-它不能证明真实 Slurm 的 `squeue`/`scontrol` 行为、`srun` 调度、集群网络策略、远端 Git 同步、GPU/NUMA 性能或站点合规性。上述部分仍需在获得账号和管理员许可后，于真实环境逐级验证。
-
-## 三阶段启用
-
-### 1. `planning`
-
-不允许 SSH 或其他远端操作。公开示例默认使用此模式。
-
-### 2. `readonly-probe`
-
-确认站点策略后，将本地配置改为：
-
-```json
-"activation": {
-  "mode": "readonly-probe"
-}
-```
-
-此时只允许：
-
-```bash
-python3 scripts/cluster_harness.py check-ssh
-python3 scripts/cluster_harness.py discover-x86
-```
-
-两条命令仅在登录节点执行有超时的身份和 Slurm 节点元数据查询，不分配资源、不检查项目仓库，也不进入计算节点。
-
-### 3. `active-existing-allocation`
-
-用户手动创建 allocation 并记录 job ID 后，在独立本地配置中锁定准确的分区、节点和 CPU 数，再将模式改为 `active-existing-allocation`。首先验证：
-
-```bash
-python3 scripts/cluster_harness.py \
-  --config configs/cluster.local.json \
-  status --job-id JOB_ID
-
-python3 scripts/cluster_harness.py \
-  --config configs/cluster.local.json \
-  run compute-probe --job-id JOB_ID
-```
-
-`compute-probe` 与具体 CPU 架构无关，不检查项目仓库，Harness 超时为两分钟。
-
-## 同步已提交代码
-
-`sync` 依次执行以下检查和操作：
-
-1. 本地工作树干净且分支符合配置；
-2. 从本地工作站 push 该分支；
-3. 远端工作树干净且分支符合配置；
-4. 登录节点从无凭据 URL 执行 `git fetch --no-tags`；
-5. 只允许 `git merge --ff-only FETCH_HEAD`；
-6. 验证远端 SHA 与本地 SHA 完全一致。
-
-```bash
-python3 scripts/cluster_harness.py \
-  --config configs/cluster.local.json \
-  sync --repo cxl
-```
-
-未提交的源码不会直接复制到集群，远端 clone 也不会向 GitHub push。
-
-## 运行固定 action
-
-```bash
-python3 scripts/cluster_harness.py \
-  --config configs/cluster.local.json \
-  run ocean-tests --job-id JOB_ID
-```
-
-合并后的 stdout/stderr 会保存到 `artifacts/cluster-harness/`。审计记录包含 allocation 身份、Git revision、命令、起止时间、超时、退出状态和本地日志路径。
-
-## 取回一个结果文件
-
-```bash
-python3 scripts/cluster_harness.py \
-  --config configs/cluster.local.json \
-  collect --repo cxl \
-  --path runs/RUN_ID/CASE_ID/metrics.json
-```
-
-`collect` 每次只接受一个普通文件，不递归下载目录，不跟随符号链接，并在本地记录 SHA-256。
-
-## 文档
-
-- [详细工作流](docs/LOCAL_GIT_REMOTE_SLURM_WORKFLOW.md)
-- [站点策略确认清单](SITE_POLICY_CHECKLIST.md)
-- [安全策略](SECURITY.md)
-
-## 当前限制
-
-- SSH 授权仍然赋予远端账号原有的用户权限；Harness 不能代替服务端隔离。
-- 固定 action 最终仍会执行普通仓库代码，运行前必须审查 commit。
-- 不同集群的调度器配置和站点政策不同，示例配置不是任何站点的生产安全默认值。
-- 回环 SSH 测试只验证传输和只读控制路径，不能替代真实 Slurm 端到端验收。
+更多站点确认问题见 [SITE_POLICY_CHECKLIST.md](SITE_POLICY_CHECKLIST.md)，漏洞报告和威胁模型见 [SECURITY.md](SECURITY.md)。

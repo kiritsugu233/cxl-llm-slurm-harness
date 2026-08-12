@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" role="img" aria-labelledby="title desc">
+  <title id="title">Slurm Harness Generator 工作流</title>
+  <desc id="desc">项目简介与测试契约输入生成 Agent Markdown 工作环境和本地 Slurm adapter。本地 Agent 修改代码，通过受限 SSH 在用户已有的 Slurm allocation 中测试，日志返回本地。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071525"/><stop offset="1" stop-color="#12304b"/></linearGradient>
+    <linearGradient id="input" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+    <linearGradient id="generate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#5b21b6"/></linearGradient>
+    <linearGradient id="remote" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0f766e"/><stop offset="1" stop-color="#115e59"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity=".28"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#93c5fd"/></marker>
+    <marker id="return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#5eead4"/></marker>
+    <style>
+      .s{font-family:Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}.h{font-size:42px;font-weight:750;fill:#f8fafc}.sub{font-size:21px;fill:#bfdbfe}.lane{font-size:18px;font-weight:700;letter-spacing:2px;fill:#94a3b8}.bt{font-size:25px;font-weight:750;fill:#fff}.bc{font-size:18px;fill:#dbeafe}.sm{font-size:16px;fill:#cbd5e1}.a{stroke:#93c5fd;stroke-width:5;fill:none;marker-end:url(#arrow)}.r{stroke:#5eead4;stroke-width:5;fill:none;stroke-dasharray:12 9;marker-end:url(#return)}
+    </style>
+  </defs>
+  <rect width="1600" height="980" rx="28" fill="url(#bg)"/><circle cx="1440" cy="80" r="250" fill="#2563eb" opacity=".1"/><circle cx="160" cy="900" r="250" fill="#14b8a6" opacity=".08"/>
+  <text x="80" y="76" class="s h">从项目简介生成本地 Agent + Slurm 测试环境</text>
+  <text x="80" y="114" class="s sub">生成的是项目专用工程契约；Agent 留在本地，Slurm 只承担测试执行</text>
+
+  <text x="80" y="170" class="s lane">生成阶段（一次或按需更新）</text><line x1="80" y1="185" x2="1520" y2="185" stroke="#334155" stroke-width="2"/>
+  <g filter="url(#shadow)"><rect x="80" y="220" width="350" height="190" rx="22" fill="url(#input)"/><text x="110" y="266" class="s bt">① 简要输入</text><text x="110" y="307" class="s bc">项目名称 + 简介</text><text x="110" y="338" class="s bc">本地测试 argv</text><text x="110" y="369" class="s bc">Slurm action + artifact</text></g>
+  <path d="M430 315H535" class="a"/>
+  <g filter="url(#shadow)"><rect x="535" y="220" width="350" height="190" rx="22" fill="url(#generate)"/><text x="565" y="266" class="s bt">② Harness Generator</text><text x="565" y="307" class="s bc">校验并固化输入</text><text x="565" y="338" class="s bc">生成模板与哈希</text><text x="565" y="369" class="s bc">拒绝静默覆盖</text></g>
+  <path d="M885 315H990" class="a"/>
+  <g filter="url(#shadow)"><rect x="990" y="220" width="530" height="190" rx="22" fill="#334155"/><text x="1020" y="266" class="s bt">③ 项目专用工作区</text><text x="1020" y="307" class="s bc">AGENTS.md + PROJECT / WORKFLOW</text><text x="1020" y="338" class="s bc">SLURM / ACCEPTANCE / SECURITY</text><text x="1020" y="369" class="s bc">project.json + 本地 adapter</text></g>
+
+  <text x="80" y="490" class="s lane">日常开发与验证循环</text><line x1="80" y1="505" x2="1520" y2="505" stroke="#334155" stroke-width="2"/>
+  <g filter="url(#shadow)"><rect x="80" y="545" width="310" height="175" rx="22" fill="#1d4ed8"/><text x="110" y="591" class="s bt">④ 本地 Agent</text><text x="110" y="630" class="s bc">读取生成契约</text><text x="110" y="661" class="s bc">修改 + 本地测试</text><text x="110" y="692" class="s bc">commit + push</text></g>
+  <path d="M390 632H510" class="a"/>
+  <g filter="url(#shadow)"><rect x="510" y="545" width="350" height="175" rx="22" fill="#172554" stroke="#60a5fa" stroke-width="2"/><text x="540" y="591" class="s bt">⑤ 本地 Slurm Adapter</text><text x="540" y="630" class="s bc">SSH / job / revision gates</text><text x="540" y="661" class="s bc">只接受固定 action 名</text><text x="540" y="692" class="s bc">全程超时与审计</text></g>
+  <path d="M860 632H980" class="a"/>
+  <g filter="url(#shadow)"><rect x="980" y="545" width="540" height="175" rx="22" fill="url(#remote)"/><text x="1010" y="591" class="s bt">⑥ SSH → 已有 Slurm allocation</text><text x="1010" y="630" class="s bc">登录节点：状态 + Git ff-only</text><text x="1010" y="661" class="s bc">srun --jobid：项目测试 action</text><text x="1010" y="692" class="s bc">Agent / IDE / 模型不进入集群</text></g>
+
+  <path d="M1250 720C1250 855 580 870 235 720" class="r"/><text x="655" y="855" class="s bc">stdout / stderr · 白名单结果 · SHA-256 返回本地分析</text>
+  <rect x="80" y="805" width="390" height="45" rx="22" fill="#7f1d1d"/><text x="110" y="835" class="s sm">用户创建 allocation；生成器不管理作业</text>
+  <rect x="80" y="865" width="390" height="45" rx="22" fill="#7f1d1d"/><text x="110" y="895" class="s sm">没有任意远端命令，不用 raw SSH 绕过</text>
+  <rect x="1110" y="805" width="410" height="105" rx="22" fill="#134e4a" stroke="#5eead4" stroke-width="2"/><text x="1140" y="850" class="s bt">验收证据留在本地</text><text x="1140" y="883" class="s bc">revision · job · exit code · log · artifact</text>
+</svg>

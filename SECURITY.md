@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-This project is an early research prototype. Only the latest `main` revision is
-maintained.
+This generator and its generated Slurm adapter are early research prototypes.
+Only the latest `main` revision is maintained.
 
 ## Reporting a vulnerability
 
@@ -14,8 +14,11 @@ details.
 
 ## Threat-model boundary
 
-The harness reduces accidental scope by validating configuration, restricting
-actions, disabling SSH forwarding, checking Slurm allocation identity, and
-auditing results. It does not sandbox the remote account or make unreviewed
-repository code safe to execute. Cluster access controls, Slurm resource
-isolation, code review, and site policy remain authoritative.
+The generator turns explicit project commands into a reviewable, project-local
+contract. The generated adapter reduces accidental scope by validating
+configuration, restricting action names, disabling SSH forwarding, checking
+Slurm allocation identity and Git revisions, and auditing results. It does not
+sandbox the remote account, cryptographically sign generated manifests, infer
+safe commands from arbitrary prose, or make unreviewed repository code safe to
+execute. Cluster access controls, Slurm resource isolation, code review, and
+site policy remain authoritative.

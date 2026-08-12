@@ -19,4 +19,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m unittest discover -s tests -v
-      - run: python -m py_compile src/cluster_harness.py scripts/cluster_harness.py tests/test_cluster_harness.py
+      - run: >-
+          python -m py_compile
+          src/harness_generator.py
+          src/project_runtime.py
+          scripts/harnessgen.py
+          tests/test_harness_generator.py
+          tests/test_project_runtime.py
+          tests/test_generated_workspace_integration.py

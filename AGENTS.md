@@ -1,4 +1,4 @@
-# Repository agent rules
+# Harness generator repository rules
 
 ## Activation boundary
 
@@ -39,7 +39,7 @@
 
 - Never request, read, copy, log, or commit passwords, private keys,
   passphrases, tokens, credential-bearing URLs, or Kerberos secrets.
-- Keep real cluster configuration in `configs/*.local.json`; these files are
+- Keep real cluster configuration in `*.local.json`; these files are
   ignored by Git.
 - Public examples must use synthetic users, hosts, nodes, paths, and repository
   URLs.
@@ -49,9 +49,11 @@
 ## Verification
 
 - Run `python3 -m unittest discover -s tests -v` after changes.
-- Run `python3 scripts/cluster_harness.py list-actions` to audit the fixed action
-  set.
+- Generate a temporary project and inspect its `AGENTS.md`, `.harness/project.json`,
+  and `.harness/bin/slurm_harness.py` after changing templates or runtime code.
+- Run the opt-in loopback SSH integration test after changing SSH or Slurm
+  dispatch behavior.
 - Run a secret/personal-identifier scan before public commits.
-- In a new environment, proceed in this order: local tests, `check-ssh`,
-  `discover-x86`, user allocation, `status`, `compute-probe`, repository status,
-  synchronization, then explicitly approved project actions.
+- In a generated environment, proceed in this order: local tests, `check-ssh`,
+  user allocation, `status`, synchronization, then an explicitly generated
+  project action.

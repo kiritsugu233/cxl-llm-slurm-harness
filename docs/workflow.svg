@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" role="img" aria-labelledby="title desc">
+  <title id="title">cxl-llm-slurm-harness 工作流</title>
+  <desc id="desc">代码在本地修改并推送 GitHub，通过受限 SSH 在登录节点快进同步，在用户已有的 Slurm allocation 中运行固定 action，并将日志与白名单结果返回本地。</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081525"/>
+      <stop offset="1" stop-color="#102c46"/>
+    </linearGradient>
+    <linearGradient id="local" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="remote" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#115e59"/>
+    </linearGradient>
+    <linearGradient id="compute" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#5b21b6"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#93c5fd"/>
+    </marker>
+    <marker id="return-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5eead4"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .heading { font-size: 42px; font-weight: 750; fill: #f8fafc; }
+      .subtitle { font-size: 21px; fill: #bfdbfe; }
+      .lane { font-size: 18px; font-weight: 700; letter-spacing: 2px; fill: #94a3b8; }
+      .box-title { font-size: 25px; font-weight: 750; fill: #fff; }
+      .box-copy { font-size: 18px; fill: #dbeafe; }
+      .small { font-size: 16px; fill: #cbd5e1; }
+      .tag { font-size: 15px; font-weight: 700; fill: #fecaca; }
+      .arrow { stroke: #93c5fd; stroke-width: 5; fill: none; marker-end: url(#arrow); }
+      .return { stroke: #5eead4; stroke-width: 5; fill: none; stroke-dasharray: 12 9; marker-end: url(#return-arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="940" rx="28" fill="url(#background)"/>
+  <circle cx="1420" cy="110" r="240" fill="#2563eb" opacity="0.10"/>
+  <circle cx="190" cy="840" r="250" fill="#14b8a6" opacity="0.08"/>
+
+  <text x="80" y="78" class="sans heading">本地 Agent 驱动的安全 Slurm 实验工作流</text>
+  <text x="80" y="116" class="sans subtitle">本地是源码真相源 · SSH 只承担受限控制 · 计算只进入用户已有 allocation</text>
+
+  <text x="80" y="180" class="sans lane">本地控制平面</text>
+  <line x1="80" y1="194" x2="1520" y2="194" stroke="#334155" stroke-width="2"/>
+
+  <g filter="url(#shadow)">
+    <rect x="80" y="225" width="330" height="175" rx="22" fill="url(#local)"/>
+    <text x="110" y="272" class="sans box-title">① 本地修改与测试</text>
+    <text x="110" y="310" class="sans box-copy">审查 patch / diff</text>
+    <text x="110" y="340" class="sans box-copy">单元测试 · 敏感信息扫描</text>
+    <text x="110" y="370" class="sans box-copy">Agent 不进入集群</text>
+  </g>
+
+  <path d="M 410 312 L 505 312" class="arrow"/>
+
+  <g filter="url(#shadow)">
+    <rect x="505" y="225" width="300" height="175" rx="22" fill="#334155"/>
+    <text x="535" y="272" class="sans box-title">② GitHub</text>
+    <text x="535" y="310" class="sans box-copy">本地 commit + push</text>
+    <text x="535" y="340" class="sans box-copy">只同步已审核 revision</text>
+    <text x="535" y="370" class="sans box-copy">可追踪 · 可复现</text>
+  </g>
+
+  <path d="M 805 312 L 900 312" class="arrow"/>
+
+  <g filter="url(#shadow)">
+    <rect x="900" y="225" width="620" height="175" rx="22" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+    <text x="930" y="272" class="sans box-title">③ 本地 Harness 安全门</text>
+    <text x="930" y="310" class="sans box-copy">固定 SSH target / node / partition / repo path</text>
+    <text x="930" y="340" class="sans box-copy">禁用 forwarding · 严格 host key · 全程超时</text>
+    <text x="930" y="370" class="sans box-copy">无任意远端 shell 参数 · 不创建或取消作业</text>
+  </g>
+
+  <text x="80" y="475" class="sans lane">SSH 与集群数据平面</text>
+  <line x1="80" y1="489" x2="1520" y2="489" stroke="#334155" stroke-width="2"/>
+
+  <path d="M 1210 400 L 1210 535" class="arrow"/>
+  <text x="1230" y="470" class="sans small">受限 SSH</text>
+
+  <g filter="url(#shadow)">
+    <rect x="900" y="535" width="620" height="165" rx="22" fill="url(#remote)"/>
+    <text x="930" y="580" class="sans box-title">④ 登录节点：短时控制操作</text>
+    <text x="930" y="618" class="sans box-copy">身份 / Slurm 元数据检查</text>
+    <text x="930" y="648" class="sans box-copy">git fetch + merge --ff-only</text>
+    <text x="930" y="678" class="sans box-copy">核验 clean tree、branch 与 commit SHA</text>
+  </g>
+
+  <path d="M 900 617 L 770 617" class="arrow"/>
+
+  <g filter="url(#shadow)">
+    <rect x="385" y="535" width="385" height="165" rx="22" fill="#4c1d95" stroke="#a78bfa" stroke-width="2"/>
+    <text x="415" y="580" class="sans box-title">⑤ 已有 Slurm allocation</text>
+    <text x="415" y="618" class="sans box-copy">用户手动创建并提供 job ID</text>
+    <text x="415" y="648" class="sans box-copy">校验 owner / state / node / CPU</text>
+    <text x="415" y="678" class="sans box-copy">srun --jobid 精确进入</text>
+  </g>
+
+  <path d="M 385 617 L 300 617" class="arrow"/>
+
+  <g filter="url(#shadow)">
+    <rect x="80" y="535" width="220" height="165" rx="22" fill="url(#compute)"/>
+    <text x="110" y="580" class="sans box-title">⑥ 计算节点</text>
+    <text x="110" y="618" class="sans box-copy">固定 action</text>
+    <text x="110" y="648" class="sans box-copy">有界运行时间</text>
+    <text x="110" y="678" class="sans box-copy">项目测试 / 实验</text>
+  </g>
+
+  <path d="M 190 700 C 190 820, 735 835, 1000 730" class="return"/>
+
+  <g filter="url(#shadow)">
+    <rect x="1000" y="745" width="520" height="125" rx="22" fill="#134e4a" stroke="#5eead4" stroke-width="2"/>
+    <text x="1030" y="790" class="sans box-title">⑦ 结果返回本地</text>
+    <text x="1030" y="828" class="sans box-copy">实时 stdout/stderr 审计日志 · 白名单文件 · SHA-256</text>
+  </g>
+
+  <g>
+    <rect x="80" y="770" width="270" height="36" rx="18" fill="#7f1d1d"/>
+    <text x="105" y="794" class="sans tag">禁止在集群运行 Agent</text>
+    <rect x="80" y="818" width="270" height="36" rx="18" fill="#7f1d1d"/>
+    <text x="105" y="842" class="sans tag">禁止任意远端命令入口</text>
+    <rect x="80" y="866" width="270" height="36" rx="18" fill="#7f1d1d"/>
+    <text x="105" y="890" class="sans tag">Harness 不管理 allocation</text>
+  </g>
+</svg>

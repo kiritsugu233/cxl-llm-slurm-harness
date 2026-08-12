@@ -29,11 +29,15 @@ SSH_OPTION_LIMITS: dict[str, tuple[str, int | None]] = {
     "ControlMaster": ("literal", None),
     "ForwardAgent": ("literal", None),
     "ForwardX11": ("literal", None),
+    "IdentitiesOnly": ("literal", None),
+    "IdentityFile": ("path", None),
     "PermitLocalCommand": ("literal", None),
+    "Port": ("integer", 65535),
     "RequestTTY": ("literal", None),
     "ServerAliveInterval": ("integer", 60),
     "ServerAliveCountMax": ("integer", 3),
     "StrictHostKeyChecking": ("literal", None),
+    "UserKnownHostsFile": ("path", None),
 }
 SSH_REQUIRED_VALUES = {
     "BatchMode": "yes",
@@ -44,6 +48,9 @@ SSH_REQUIRED_VALUES = {
     "PermitLocalCommand": "no",
     "RequestTTY": "no",
     "StrictHostKeyChecking": "yes",
+}
+SSH_OPTION_EXACT_VALUES = {
+    "IdentitiesOnly": "yes",
 }
 MAX_COLLECT_BYTES = 2 * 1024**3
 COLLECT_PREFIXES = {
@@ -468,10 +475,21 @@ def load_config(path: Path) -> dict[str, Any]:
         if kind == "integer":
             if not value.isdigit() or not 1 <= int(value) <= int(maximum or 0):
                 raise HarnessError(f"unsafe SSH option value: {option!r}")
+        elif kind == "path":
+            option_path = PurePosixPath(value)
+            if (
+                not option_path.is_absolute()
+                or ".." in option_path.parts
+                or not re.fullmatch(r"/[A-Za-z0-9._@+/-]+", value)
+            ):
+                raise HarnessError(f"unsafe SSH option path: {option!r}")
         parsed_options[key] = value
     for key, expected in SSH_REQUIRED_VALUES.items():
         if parsed_options.get(key) != expected:
             raise HarnessError(f"SSH {key}={expected} is required")
+    for key, expected in SSH_OPTION_EXACT_VALUES.items():
+        if key in parsed_options and parsed_options[key] != expected:
+            raise HarnessError(f"SSH {key}, when configured, must equal {expected}")
     for key in ("user", "partition", "required_node"):
         value = _require_string(slurm_config, key)
         if "\n" in value or "\r" in value:

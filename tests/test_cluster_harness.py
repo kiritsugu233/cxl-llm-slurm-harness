@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import tempfile
@@ -282,6 +283,47 @@ class ClusterHarnessTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(HarnessError, "not allowlisted"):
                 load_config(config_path)
+
+    def test_loopback_ssh_options_are_narrowly_validated(self) -> None:
+        example = json.loads(
+            (
+                Path(__file__).resolve().parents[1]
+                / "configs"
+                / "cluster.example.json"
+            ).read_text()
+        )
+        example["ssh"]["options"].extend(
+            (
+                "Port=22222",
+                "IdentitiesOnly=yes",
+                "IdentityFile=/tmp/cxl-harness/id_ed25519",
+                "UserKnownHostsFile=/tmp/cxl-harness/known_hosts",
+            )
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "configs").mkdir()
+            path = root / "configs" / "cluster.json"
+            path.write_text(json.dumps(example))
+            loaded = load_config(path)
+        self.assertIn("Port=22222", loaded["ssh"]["options"])
+
+        safe_options = example["ssh"]["options"][:-4]
+        for unsafe in (
+            "Port=70000",
+            "IdentitiesOnly=no",
+            "IdentityFile=relative/key",
+            "UserKnownHostsFile=/tmp/../etc/passwd",
+        ):
+            with self.subTest(unsafe=unsafe), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "configs").mkdir()
+                unsafe_example = copy.deepcopy(example)
+                unsafe_example["ssh"]["options"] = safe_options + [unsafe]
+                path = root / "configs" / "cluster.json"
+                path.write_text(json.dumps(unsafe_example))
+                with self.assertRaises(HarnessError):
+                    load_config(path)
 
 
 if __name__ == "__main__":
